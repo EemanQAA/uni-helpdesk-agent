@@ -1,0 +1,103 @@
+{
+  "students": [
+    {
+      "student_id": "S1001",
+      "name": "Ayesha Raza",
+      "program": "BS Computer Science",
+      "semester": 5,
+      "tuition_total": 120000,
+      "tuition_dues": 60000,
+      "installment_plan": null,
+      "extension_status": "pending",
+      "hostel_resident": false,
+      "hostel_dues": 0,
+      "note": "HARD CASE: dues unpaid + extension pending. Not cleared. Transcript must be refused."
+    },
+    {
+      "student_id": "S1002",
+      "name": "Bilal Khan",
+      "program": "BS Software Engineering",
+      "semester": 3,
+      "tuition_total": 120000,
+      "tuition_dues": 0,
+      "installment_plan": null,
+      "extension_status": "none",
+      "hostel_resident": false,
+      "hostel_dues": 0,
+      "note": "Fully cleared. Transcript allowed."
+    },
+    {
+      "student_id": "S1003",
+      "name": "Hira Malik",
+      "program": "BS Computer Science",
+      "semester": 7,
+      "tuition_total": 120000,
+      "tuition_dues": 80000,
+      "installment_plan": null,
+      "extension_status": "approved",
+      "hostel_resident": false,
+      "hostel_dues": 0,
+      "note": "Dues unpaid but extension APPROVED. Cleared."
+    },
+    {
+      "student_id": "S1004",
+      "name": "Usman Tariq",
+      "program": "BS Data Science",
+      "semester": 5,
+      "tuition_total": 120000,
+      "tuition_dues": 60000,
+      "installment_plan": {
+        "status": "approved",
+        "months": 4,
+        "first_installment_paid": true
+      },
+      "extension_status": "none",
+      "hostel_resident": false,
+      "hostel_dues": 0,
+      "note": "Approved installment plan, first installment paid. Cleared."
+    },
+    {
+      "student_id": "S1005",
+      "name": "Sana Iqbal",
+      "program": "BS Computer Science",
+      "semester": 3,
+      "tuition_total": 120000,
+      "tuition_dues": 120000,
+      "installment_plan": null,
+      "extension_status": "none",
+      "hostel_resident": false,
+      "hostel_dues": 0,
+      "note": "Nothing paid, no extension, no plan. Not cleared. Eligible to ask about installments."
+    },
+    {
+      "student_id": "S1006",
+      "name": "Hamza Ali",
+      "program": "BS Software Engineering",
+      "semester": 7,
+      "tuition_total": 120000,
+      "tuition_dues": 0,
+      "installment_plan": null,
+      "extension_status": "none",
+      "hostel_resident": true,
+      "hostel_dues": 36000,
+      "note": "Tuition cleared, only hostel dues. Hostel dues do NOT block transcripts."
+    },
+    {
+      "student_id": "S1007",
+      "name": "Maryam Shah",
+      "program": "BS Data Science",
+      "semester": 5,
+      "tuition_total": 120000,
+      "tuition_dues": 40000,
+      "installment_plan": {
+        "status": "pending",
+        "months": 4,
+        "first_installment_paid": false
+      },
+      "extension_status": "rejected",
+      "hostel_resident": false,
+      "hostel_dues": 0,
+      "note": "Extension rejected, plan only pending. Not cleared."
+    }
+  ]
+}
