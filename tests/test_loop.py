@@ -206,6 +206,7 @@ def test_reflection_does_not_count_toward_max_steps(tmp_path: Path) -> None:
             "action": "final_answer",
             "args": {"answer": "Checked student records S1001 to S1005.", "sources": []},
         }),
+        json.dumps({"verdict": "PASS", "reason": "Revised answer matches observations."}),
     ])
     fake_llm, _ = make_fake_llm(replies)
     tools = {"lookup": lambda student_id: {"ok": True, "data": {"student_id": student_id}}}
@@ -506,3 +507,94 @@ def test_required_lookup_fee_status_second_refusal_ends_safely(tmp_path: Path) -
     assert len(calls) == 2
     assert "lookup_fee_status" in result["answer"]
     assert Path(result["trace_path"]).exists()
+
+
+def test_reflection_runs_model_check_on_revised_answer(tmp_path: Path) -> None:
+    """Model reflection check also runs on the revised answer when code checks pass."""
+    from src.agent.loop import _REFLECTION_SYSTEM_PROMPT
+
+    fake_llm, calls = make_fake_llm([
+        json.dumps({
+            "thought": "Search exam policy.",
+            "action": "search_policy",
+            "args": {"query": "attendance"},
+        }),
+        json.dumps({
+            "thought": "Draft with invented citation.",
+            "action": "final_answer",
+            "args": {"answer": "Minimum attendance is 75% per EXM-99.", "sources": ["EXM-99"]},
+        }),
+        json.dumps({
+            "thought": "Revise with valid doc_id but wrong percentage.",
+            "action": "final_answer",
+            "args": {"answer": "Minimum attendance is 80%.", "sources": ["EXM-01"]},
+        }),
+        json.dumps({
+            "verdict": "FAIL",
+            "reason": "Revised answer states 80% instead of 75%.",
+        }),
+    ])
+    tools = {
+        "search_policy": lambda query: {
+            "ok": True,
+            "data": {
+                "results": [{"doc_id": "EXM-01", "section": "1", "text": "Minimum attendance is 75%."}],
+                "found": True,
+            },
+        }
+    }
+
+    result = run_loop("What is the minimum attendance?", llm=fake_llm, tools=tools, trace_dir=tmp_path)
+
+    assert result["status"] == "final_answer"
+    assert result["reflection"]["revised"] is True
+    assert result["reflection"]["passed"] is False
+    assert "80% instead of 75%" in result["reflection"]["reason"]
+    assert "[Caution:" in result["answer"]
+    assert len(calls) == 4
+    assert calls[3][0]["content"] == _REFLECTION_SYSTEM_PROMPT
+    assert "Minimum attendance is 80%." in calls[3][-1]["content"]
+
+
+def test_revision_prompt_includes_full_observations_and_source_rule(tmp_path: Path) -> None:
+    """Revision prompt includes untruncated tool observations and warns against unused sources."""
+    long_tail = "UNIQUE_TAIL_DETAIL_98765"
+    long_text = ("Fee installment policy details. " * 20) + long_tail
+
+    fake_llm, calls = make_fake_llm([
+        json.dumps({
+            "thought": "Search fee policy.",
+            "action": "search_policy",
+            "args": {"query": "installments"},
+        }),
+        json.dumps({
+            "thought": "Draft without sources.",
+            "action": "final_answer",
+            "args": {"answer": "Installments are allowed.", "sources": []},
+        }),
+        json.dumps({
+            "thought": "Revise with used source.",
+            "action": "final_answer",
+            "args": {"answer": f"Installments are allowed ({long_tail}).", "sources": ["FEE-01"]},
+        }),
+        json.dumps({"verdict": "PASS", "reason": "Matches FEE-01."}),
+    ])
+    tools = {
+        "search_policy": lambda query: {
+            "ok": True,
+            "data": {
+                "results": [{"doc_id": "FEE-01", "section": "2", "text": long_text}],
+                "found": True,
+            },
+        }
+    }
+
+    result = run_loop("Can I pay in installments?", llm=fake_llm, tools=tools, trace_dir=tmp_path)
+
+    assert result["status"] == "final_answer"
+    assert result["reflection"]["revised"] is True
+    assert result["reflection"]["passed"] is True
+    revision_prompt = calls[2][-1]["content"]
+    assert long_tail in revision_prompt
+    assert "do not add" in revision_prompt.lower()
+    assert "did not actually use" in revision_prompt.lower()

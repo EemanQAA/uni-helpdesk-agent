@@ -475,6 +475,20 @@ def _format_observations_summary(observations: list[dict[str, Any]]) -> str:
     return "\n".join(parts)
 
 
+def _format_full_observations(observations: list[dict[str, Any]]) -> str:
+    """Format full tool observations without truncation for revision prompts."""
+    if not observations:
+        return "(none)"
+    parts: list[str] = []
+    for obs in observations:
+        payload = obs.get("result", {})
+        parts.append(
+            f"- {obs.get('source', 'tool')}: "
+            f"{json.dumps(payload, ensure_ascii=False, default=str)}"
+        )
+    return "\n".join(parts)
+
+
 def _run_model_reflection(
     answer: str,
     sources: list[str],
@@ -522,10 +536,12 @@ def _attempt_revision(
     failure_reason: str,
     answer: str,
     sources: list[str],
+    observations: list[dict[str, Any]],
     messages: list[dict[str, str]],
     llm: Callable[[list[dict[str, str]]], str],
 ) -> tuple[str, list[str]]:
     """Request one revised final_answer after a failed reflection check."""
+    full_observations = _format_full_observations(observations)
     revise_messages = [
         *messages,
         {
@@ -540,7 +556,9 @@ def _attempt_revision(
             "role": "user",
             "content": (
                 f"Reflection failed: {failure_reason}\n"
+                f"Full tool observations:\n{full_observations}\n\n"
                 "Revise your final_answer using only verified observations and cited doc_ids. "
+                "Do not add any doc_id to sources that you did not actually use in the answer. "
                 'Reply with valid JSON only: {"thought": "...", "action": "final_answer", '
                 '"args": {"answer": "...", "sources": [...]}}'
             ),
@@ -557,6 +575,30 @@ def _attempt_revision(
     return new_answer, new_sources
 
 
+def _verify_answer(
+    answer: str,
+    sources: list[str],
+    observations: list[dict[str, Any]],
+    seen_doc_ids: set[str],
+    side_effect_events: list[dict[str, Any]],
+    messages: list[dict[str, str]],
+    llm: Callable[[list[dict[str, str]]], str],
+) -> tuple[bool, str, bool]:
+    """Run code checks and, if they pass, the model reflection check."""
+    passed, reason = _check_reflection_rules(
+        answer, sources, observations, seen_doc_ids, side_effect_events
+    )
+    if not passed:
+        return False, reason, False
+
+    model_status, model_reason = _run_model_reflection(
+        answer, sources, observations, messages, llm
+    )
+    if model_status == "UNAVAILABLE":
+        return True, "Code checks passed; model check unavailable", True
+    return model_status == "PASS", model_reason, False
+
+
 def run_reflection(
     answer: str,
     sources: list[str],
@@ -566,39 +608,31 @@ def run_reflection(
     messages: list[dict[str, str]],
     llm: Callable[[list[dict[str, str]]], str],
 ) -> tuple[str, list[str], dict[str, Any]]:
-    """Run code checks + at most 1 model check and 1 revision before final_answer."""
-    passed, reason = _check_reflection_rules(
-        answer, sources, observations, seen_doc_ids, side_effect_events
+    """Run code + model reflection checks with at most 1 revision before final_answer."""
+    passed, reason, unavailable = _verify_answer(
+        answer, sources, observations, seen_doc_ids, side_effect_events, messages, llm
     )
     if passed:
-        model_status, model_reason = _run_model_reflection(
-            answer, sources, observations, messages, llm
-        )
-        if model_status == "UNAVAILABLE":
-            return answer, sources, {
-                "passed": True,
-                "reason": "Code checks passed; model check unavailable",
-                "revised": False,
-                "model_check_unavailable": True,
-            }
-        passed = model_status == "PASS"
-        reason = model_reason
-
-    if passed:
-        return answer, sources, {"passed": True, "reason": reason, "revised": False}
+        result: dict[str, Any] = {"passed": True, "reason": reason, "revised": False}
+        if unavailable:
+            result["model_check_unavailable"] = True
+        return answer, sources, result
 
     revised_answer, revised_sources = _attempt_revision(
-        reason, answer, sources, messages, llm
+        reason, answer, sources, observations, messages, llm
     )
-    recheck_passed, recheck_reason = _check_reflection_rules(
-        revised_answer, revised_sources, observations, seen_doc_ids, side_effect_events
+    recheck_passed, recheck_reason, recheck_unavailable = _verify_answer(
+        revised_answer, revised_sources, observations, seen_doc_ids, side_effect_events, messages, llm
     )
     if recheck_passed:
-        return revised_answer, revised_sources, {
+        result = {
             "passed": True,
             "reason": f"Revised after failure ({reason}): {recheck_reason}",
             "revised": True,
         }
+        if recheck_unavailable:
+            result["model_check_unavailable"] = True
+        return revised_answer, revised_sources, result
 
     final_reason = f"{reason} (revision check: {recheck_reason})"
     caution_answer = (
