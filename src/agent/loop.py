@@ -102,6 +102,7 @@ _NUMERIC_CLAIM_RE = re.compile(
 )
 
 _DOC_ID_RE = re.compile(r"\b[A-Z]{2,5}-\d{2,}\b")
+_STUDENT_ID_RE = re.compile(r"\bS\d{4}\b")
 
 
 def get_default_tools() -> dict[str, Callable[..., dict[str, Any]]]:
@@ -460,14 +461,30 @@ def _parse_model_reflection(raw_text: str) -> tuple[str, str]:
     return "UNPARSEABLE", f"Unparseable reflection response: {cleaned[:120]}"
 
 
+def _format_observations_summary(observations: list[dict[str, Any]]) -> str:
+    """Build a short summary of tool observations for model reflection."""
+    if not observations:
+        return "(none)"
+    parts: list[str] = []
+    for obs in observations:
+        payload = obs.get("result", {})
+        parts.append(
+            f"- {obs.get('source', 'tool')}: "
+            f"{_shorten(json.dumps(payload, ensure_ascii=False, default=str), 300)}"
+        )
+    return "\n".join(parts)
+
+
 def _run_model_reflection(
     answer: str,
     sources: list[str],
+    observations: list[dict[str, Any]],
     messages: list[dict[str, str]],
     llm: Callable[[list[dict[str, str]]], str],
 ) -> tuple[str, str]:
     """Perform the model-based reflection check with its own system prompt (excluded from MAX_STEPS)."""
     non_system_history = [m for m in messages if m.get("role") != "system"]
+    obs_summary = _format_observations_summary(observations)
     reflection_messages = [
         {"role": "system", "content": _REFLECTION_SYSTEM_PROMPT},
         *non_system_history,
@@ -475,6 +492,7 @@ def _run_model_reflection(
             "role": "user",
             "content": (
                 f"{_REFLECTION_PROMPT}\n\n"
+                f"Tool observations summary:\n{obs_summary}\n\n"
                 f"Draft answer: {answer}\n"
                 f"Sources: {json.dumps(sources)}"
             ),
@@ -553,7 +571,9 @@ def run_reflection(
         answer, sources, observations, seen_doc_ids, side_effect_events
     )
     if passed:
-        model_status, model_reason = _run_model_reflection(answer, sources, messages, llm)
+        model_status, model_reason = _run_model_reflection(
+            answer, sources, observations, messages, llm
+        )
         if model_status == "UNAVAILABLE":
             return answer, sources, {
                 "passed": True,
@@ -697,6 +717,9 @@ def run_loop(
     seen_doc_ids: set[str] = set()
     side_effect_events: list[dict[str, Any]] = []
     seen_actions: set[tuple[str, str]] = set()
+    called_tools: set[str] = set()
+    requires_fee_lookup = bool(_STUDENT_ID_RE.search(user_query)) and "lookup_fee_status" in active_tools
+    fee_nudge_used = False
     trace_steps: list[str] = []
 
     for step_num in range(1, MAX_STEPS + 1):
@@ -739,6 +762,45 @@ def run_loop(
             messages.append({"role": "assistant", "content": json.dumps(step)})
             messages.append({"role": "user", "content": wrapped})
             continue
+
+        if action in {"ask_user", "final_answer"} and requires_fee_lookup and "lookup_fee_status" not in called_tools:
+            if not fee_nudge_used:
+                fee_nudge_used = True
+                nudge_payload = {
+                    "ok": False,
+                    "error": (
+                        "Required tool missing: call lookup_fee_status for the student ID "
+                        "before using final_answer or ask_user."
+                    ),
+                }
+                wrapped = wrap_observation("system", nudge_payload)
+                trace_steps.append(
+                    _format_trace_step(
+                        step_num, thought, action, args, logged_raw, finish_reason, _shorten(wrapped)
+                    )
+                )
+                messages.append({"role": "assistant", "content": json.dumps(step)})
+                messages.append({"role": "user", "content": wrapped})
+                continue
+
+            err_msg = (
+                "Stopped: assistant attempted to skip required lookup_fee_status call "
+                "after being instructed to call it first."
+            )
+            trace_steps.append(
+                _format_trace_step(
+                    step_num, thought, action, args, logged_raw, finish_reason, err_msg
+                )
+            )
+            trace_path = _save_trace(trace_dir, trace_steps, None, err_msg, [])
+            return {
+                "answer": err_msg,
+                "sources": [],
+                "status": "error",
+                "steps": step_num,
+                "reflection": None,
+                "trace_path": str(trace_path),
+            }
 
         if action == "ask_user":
             question = str(args.get("question", "Could you please clarify your request?")).strip()
@@ -810,6 +872,7 @@ def run_loop(
         seen_actions.add(action_sig)
 
         result = _execute_tool(action, args, active_tools)
+        called_tools.add(action)
         observations.append({"source": action, "ok": bool(result.get("ok")), "result": result})
         seen_doc_ids.update(_extract_doc_ids(result))
         side_effect = _inspect_side_effect(action, result)

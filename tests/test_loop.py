@@ -433,3 +433,76 @@ def test_system_prompt_includes_tool_signatures_and_docstring_fallback(tmp_path:
     ])
     run_loop("hi", llm=fake_llm, tools={"lookup_fee_status": lookup_fee_status}, trace_dir=tmp_path)
     assert 'lookup_fee_status: args {"student_id": ...}' in calls[0][0]["content"]
+
+
+def test_required_lookup_fee_status_blocks_final_answer_until_called(tmp_path: Path) -> None:
+    """final_answer is nudged once until lookup_fee_status runs, and reflection sees observation summary."""
+    invocations: list[str] = []
+
+    def lookup_fee_status(student_id: str) -> dict:
+        invocations.append(student_id)
+        return {"ok": True, "data": {"student_id": student_id, "cleared": False, "tuition_dues": 45000}}
+
+    fake_llm, calls = make_fake_llm([
+        json.dumps({
+            "thought": "Answer directly without checking.",
+            "action": "final_answer",
+            "args": {"answer": "You can get your transcript.", "sources": []},
+        }),
+        json.dumps({
+            "thought": "Call lookup_fee_status first.",
+            "action": "lookup_fee_status",
+            "args": {"student_id": "S1001"},
+        }),
+        json.dumps({
+            "thought": "Now answer based on tool output.",
+            "action": "final_answer",
+            "args": {"answer": "Not yet; S1001 has unpaid tuition dues of 45000.", "sources": []},
+        }),
+        json.dumps({"verdict": "PASS", "reason": "Matches lookup_fee_status observation."}),
+    ])
+
+    result = run_loop(
+        "I am S1001. Can I get my transcript?",
+        llm=fake_llm,
+        tools={"lookup_fee_status": lookup_fee_status},
+        trace_dir=tmp_path,
+    )
+
+    assert result["status"] == "final_answer"
+    assert result["steps"] == 3
+    assert invocations == ["S1001"]
+    assert '<observation source="system">' in calls[1][-1]["content"]
+    assert "lookup_fee_status" in calls[1][-1]["content"]
+    assert "Tool observations summary:" in calls[3][-1]["content"]
+    assert "45000" in calls[3][-1]["content"]
+
+
+def test_required_lookup_fee_status_second_refusal_ends_safely(tmp_path: Path) -> None:
+    """A second refusal to call lookup_fee_status stops with status error (not repeated_action)."""
+    fake_llm, calls = make_fake_llm([
+        json.dumps({
+            "thought": "Skip lookup.",
+            "action": "final_answer",
+            "args": {"answer": "Sure, here is your transcript.", "sources": []},
+        }),
+        json.dumps({
+            "thought": "Still skip lookup.",
+            "action": "final_answer",
+            "args": {"answer": "Sure, here is your transcript.", "sources": []},
+        }),
+    ])
+    tools = {"lookup_fee_status": lambda student_id: {"ok": True, "data": {"student_id": student_id}}}
+
+    result = run_loop(
+        "I am S1001. Can I get my transcript?",
+        llm=fake_llm,
+        tools=tools,
+        trace_dir=tmp_path,
+    )
+
+    assert result["status"] == "error"
+    assert result["steps"] == 2
+    assert len(calls) == 2
+    assert "lookup_fee_status" in result["answer"]
+    assert Path(result["trace_path"]).exists()
