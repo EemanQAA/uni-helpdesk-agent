@@ -1,0 +1,6 @@
+Step 1
+  Thought: The user is asking about getting their transcript. I need to check the transcript policy to provide accurate information.
+  Action: ask_user({"question": "Are you requesting an official or unofficial transcript, and are there any specific deadlines or delivery methods you need?"})
+Reflection: SKIPPED
+Final answer: Are you requesting an official or unofficial transcript, and are there any specific deadlines or delivery methods you need?
+Sources: []
