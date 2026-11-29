@@ -1,4 +1,4 @@
-# AI Tool Use Disclosure
+﻿# AI Tool Use Disclosure
 
 Every use of Google Antigravity (or any AI tool) is logged here.
 
@@ -275,4 +275,37 @@ Every use of Google Antigravity (or any AI tool) is logged here.
   - *How it was fixed:* Updated `tests/test_loop.py` to import `from google import genai` and use `monkeypatch.setattr(genai, "Client", FakeClient)` (and added `test_get_default_tools`), after which `venv\Scripts\pytest.exe tests/test_loop.py -v` passed all 10 tests.
 
 - **`.env.example` shown in `git diff`**
-  - *Details:* `git status --short` and `git diff .env.example` show `.env.example` modified (`cat > .env.example << 'EOF'` / `EOF` removed and `GEMINI_MODEL=` added). No tool in this session edited `.env.example`, so it appears to have been modified prior to this session — **TO CONFIRM BY MEMBER**.
+  - *Details:* `git status --short` and `git diff .env.example` show `.env.example` modified (`cat > .env.example << 'EOF'` / `EOF` removed and `GEMINI_MODEL=` added). No tool in this session edited `.env.example`, so it appears to have been modified prior to this session ΓÇö **TO CONFIRM BY MEMBER**.
+
+## Member 2 — Tools Implementation
+
+**Date:** 29 November 2026
+
+**Member:** Member 2 — Tools and Fee Policies
+
+**AI tool/model:** ChatGPT (GPT-6)
+
+**Work performed:**
+- Implemented `lookup_fee_status()` for student fee status and clearance.
+- Implemented `calculate_installments()` with a minimum 40% first installment and maximum duration of four months.
+- Implemented `draft_email()` with explicit approval, timeout handling, and retry limits.
+- Added automated tests in `tests/test_tools.py`.
+- Prepared fee policy documents FEE-01, INS-01, and HLD-01.
+
+**Files changed:**
+- `src/tools/tools.py`
+- `tests/test_tools.py`
+- `data/policies/fee_policy.md`
+- `data/policies/installment_policy.md`
+- `data/policies/fee_hold_policy.md`
+
+**Test results:** 33 tests passed in 4.98 seconds, including 8 tool tests.
+
+**Issues encountered:**
+- `tools.py` was initially empty because the editor paste had not saved correctly.
+- Recreated the file and verified Python compilation and tests.
+
+**What we changed or fixed:** TO FILL BY MEMBER
+
+**Exact prompts:** Add the actual prompts used during this implementation from the ChatGPT conversation before final submission.
+
