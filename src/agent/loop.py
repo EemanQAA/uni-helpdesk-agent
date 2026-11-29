@@ -102,6 +102,7 @@ _NUMERIC_CLAIM_RE = re.compile(
 )
 
 _DOC_ID_RE = re.compile(r"\b[A-Z]{2,5}-\d{2,}\b")
+_STUDENT_ID_RE = re.compile(r"\bS\d{4}\b")
 
 
 def get_default_tools() -> dict[str, Callable[..., dict[str, Any]]]:
@@ -460,14 +461,44 @@ def _parse_model_reflection(raw_text: str) -> tuple[str, str]:
     return "UNPARSEABLE", f"Unparseable reflection response: {cleaned[:120]}"
 
 
+def _format_observations_summary(observations: list[dict[str, Any]]) -> str:
+    """Build a short summary of tool observations for model reflection."""
+    if not observations:
+        return "(none)"
+    parts: list[str] = []
+    for obs in observations:
+        payload = obs.get("result", {})
+        parts.append(
+            f"- {obs.get('source', 'tool')}: "
+            f"{_shorten(json.dumps(payload, ensure_ascii=False, default=str), 300)}"
+        )
+    return "\n".join(parts)
+
+
+def _format_full_observations(observations: list[dict[str, Any]]) -> str:
+    """Format full tool observations without truncation for revision prompts."""
+    if not observations:
+        return "(none)"
+    parts: list[str] = []
+    for obs in observations:
+        payload = obs.get("result", {})
+        parts.append(
+            f"- {obs.get('source', 'tool')}: "
+            f"{json.dumps(payload, ensure_ascii=False, default=str)}"
+        )
+    return "\n".join(parts)
+
+
 def _run_model_reflection(
     answer: str,
     sources: list[str],
+    observations: list[dict[str, Any]],
     messages: list[dict[str, str]],
     llm: Callable[[list[dict[str, str]]], str],
 ) -> tuple[str, str]:
     """Perform the model-based reflection check with its own system prompt (excluded from MAX_STEPS)."""
     non_system_history = [m for m in messages if m.get("role") != "system"]
+    obs_summary = _format_observations_summary(observations)
     reflection_messages = [
         {"role": "system", "content": _REFLECTION_SYSTEM_PROMPT},
         *non_system_history,
@@ -475,6 +506,7 @@ def _run_model_reflection(
             "role": "user",
             "content": (
                 f"{_REFLECTION_PROMPT}\n\n"
+                f"Tool observations summary:\n{obs_summary}\n\n"
                 f"Draft answer: {answer}\n"
                 f"Sources: {json.dumps(sources)}"
             ),
@@ -504,10 +536,12 @@ def _attempt_revision(
     failure_reason: str,
     answer: str,
     sources: list[str],
+    observations: list[dict[str, Any]],
     messages: list[dict[str, str]],
     llm: Callable[[list[dict[str, str]]], str],
 ) -> tuple[str, list[str]]:
     """Request one revised final_answer after a failed reflection check."""
+    full_observations = _format_full_observations(observations)
     revise_messages = [
         *messages,
         {
@@ -522,7 +556,9 @@ def _attempt_revision(
             "role": "user",
             "content": (
                 f"Reflection failed: {failure_reason}\n"
+                f"Full tool observations:\n{full_observations}\n\n"
                 "Revise your final_answer using only verified observations and cited doc_ids. "
+                "Do not add any doc_id to sources that you did not actually use in the answer. "
                 'Reply with valid JSON only: {"thought": "...", "action": "final_answer", '
                 '"args": {"answer": "...", "sources": [...]}}'
             ),
@@ -539,6 +575,30 @@ def _attempt_revision(
     return new_answer, new_sources
 
 
+def _verify_answer(
+    answer: str,
+    sources: list[str],
+    observations: list[dict[str, Any]],
+    seen_doc_ids: set[str],
+    side_effect_events: list[dict[str, Any]],
+    messages: list[dict[str, str]],
+    llm: Callable[[list[dict[str, str]]], str],
+) -> tuple[bool, str, bool]:
+    """Run code checks and, if they pass, the model reflection check."""
+    passed, reason = _check_reflection_rules(
+        answer, sources, observations, seen_doc_ids, side_effect_events
+    )
+    if not passed:
+        return False, reason, False
+
+    model_status, model_reason = _run_model_reflection(
+        answer, sources, observations, messages, llm
+    )
+    if model_status == "UNAVAILABLE":
+        return True, "Code checks passed; model check unavailable", True
+    return model_status == "PASS", model_reason, False
+
+
 def run_reflection(
     answer: str,
     sources: list[str],
@@ -548,37 +608,31 @@ def run_reflection(
     messages: list[dict[str, str]],
     llm: Callable[[list[dict[str, str]]], str],
 ) -> tuple[str, list[str], dict[str, Any]]:
-    """Run code checks + at most 1 model check and 1 revision before final_answer."""
-    passed, reason = _check_reflection_rules(
-        answer, sources, observations, seen_doc_ids, side_effect_events
+    """Run code + model reflection checks with at most 1 revision before final_answer."""
+    passed, reason, unavailable = _verify_answer(
+        answer, sources, observations, seen_doc_ids, side_effect_events, messages, llm
     )
     if passed:
-        model_status, model_reason = _run_model_reflection(answer, sources, messages, llm)
-        if model_status == "UNAVAILABLE":
-            return answer, sources, {
-                "passed": True,
-                "reason": "Code checks passed; model check unavailable",
-                "revised": False,
-                "model_check_unavailable": True,
-            }
-        passed = model_status == "PASS"
-        reason = model_reason
-
-    if passed:
-        return answer, sources, {"passed": True, "reason": reason, "revised": False}
+        result: dict[str, Any] = {"passed": True, "reason": reason, "revised": False}
+        if unavailable:
+            result["model_check_unavailable"] = True
+        return answer, sources, result
 
     revised_answer, revised_sources = _attempt_revision(
-        reason, answer, sources, messages, llm
+        reason, answer, sources, observations, messages, llm
     )
-    recheck_passed, recheck_reason = _check_reflection_rules(
-        revised_answer, revised_sources, observations, seen_doc_ids, side_effect_events
+    recheck_passed, recheck_reason, recheck_unavailable = _verify_answer(
+        revised_answer, revised_sources, observations, seen_doc_ids, side_effect_events, messages, llm
     )
     if recheck_passed:
-        return revised_answer, revised_sources, {
+        result = {
             "passed": True,
             "reason": f"Revised after failure ({reason}): {recheck_reason}",
             "revised": True,
         }
+        if recheck_unavailable:
+            result["model_check_unavailable"] = True
+        return revised_answer, revised_sources, result
 
     final_reason = f"{reason} (revision check: {recheck_reason})"
     caution_answer = (
@@ -697,6 +751,9 @@ def run_loop(
     seen_doc_ids: set[str] = set()
     side_effect_events: list[dict[str, Any]] = []
     seen_actions: set[tuple[str, str]] = set()
+    called_tools: set[str] = set()
+    requires_fee_lookup = bool(_STUDENT_ID_RE.search(user_query)) and "lookup_fee_status" in active_tools
+    fee_nudge_used = False
     trace_steps: list[str] = []
 
     for step_num in range(1, MAX_STEPS + 1):
@@ -739,6 +796,45 @@ def run_loop(
             messages.append({"role": "assistant", "content": json.dumps(step)})
             messages.append({"role": "user", "content": wrapped})
             continue
+
+        if action in {"ask_user", "final_answer"} and requires_fee_lookup and "lookup_fee_status" not in called_tools:
+            if not fee_nudge_used:
+                fee_nudge_used = True
+                nudge_payload = {
+                    "ok": False,
+                    "error": (
+                        "Required tool missing: call lookup_fee_status for the student ID "
+                        "before using final_answer or ask_user."
+                    ),
+                }
+                wrapped = wrap_observation("system", nudge_payload)
+                trace_steps.append(
+                    _format_trace_step(
+                        step_num, thought, action, args, logged_raw, finish_reason, _shorten(wrapped)
+                    )
+                )
+                messages.append({"role": "assistant", "content": json.dumps(step)})
+                messages.append({"role": "user", "content": wrapped})
+                continue
+
+            err_msg = (
+                "Stopped: assistant attempted to skip required lookup_fee_status call "
+                "after being instructed to call it first."
+            )
+            trace_steps.append(
+                _format_trace_step(
+                    step_num, thought, action, args, logged_raw, finish_reason, err_msg
+                )
+            )
+            trace_path = _save_trace(trace_dir, trace_steps, None, err_msg, [])
+            return {
+                "answer": err_msg,
+                "sources": [],
+                "status": "error",
+                "steps": step_num,
+                "reflection": None,
+                "trace_path": str(trace_path),
+            }
 
         if action == "ask_user":
             question = str(args.get("question", "Could you please clarify your request?")).strip()
@@ -810,6 +906,7 @@ def run_loop(
         seen_actions.add(action_sig)
 
         result = _execute_tool(action, args, active_tools)
+        called_tools.add(action)
         observations.append({"source": action, "ok": bool(result.get("ok")), "result": result})
         seen_doc_ids.update(_extract_doc_ids(result))
         side_effect = _inspect_side_effect(action, result)
