@@ -275,7 +275,7 @@ Every use of Google Antigravity (or any AI tool) is logged here.
   - *How it was fixed:* Updated `tests/test_loop.py` to import `from google import genai` and use `monkeypatch.setattr(genai, "Client", FakeClient)` (and added `test_get_default_tools`), after which `venv\Scripts\pytest.exe tests/test_loop.py -v` passed all 10 tests.
 
 - **`.env.example` shown in `git diff`**
-  - *Details:* `git status --short` and `git diff .env.example` show `.env.example` modified (`cat > .env.example << 'EOF'` / `EOF` removed and `GEMINI_MODEL=` added). No tool in this session edited `.env.example`, so it appears to have been modified prior to this session ΓÇö **TO CONFIRM BY MEMBER**.
+  - *Details:* `git status --short` and `git diff .env.example` show `.env.example` modified (`cat > .env.example << 'EOF'` / `EOF` removed and `GEMINI_MODEL=` added). No tool in this session edited `.env.example`, so it appears to have been modified prior to this session — **TO CONFIRM BY MEMBER**.
 
 ## Member 2 — Tools Implementation
 
