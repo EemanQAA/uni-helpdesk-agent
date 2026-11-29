@@ -105,13 +105,14 @@ _DOC_ID_RE = re.compile(r"\b[A-Z]{2,5}-\d{2,}\b")
 
 
 def get_default_tools() -> dict[str, Callable[..., dict[str, Any]]]:
-    """Lazily import temporary stub tools from src/agent/stubs.py."""
+    """Load policy retrieval and the temporary fee tool stubs."""
     from . import stubs
+    from ..rag.pipeline import search_policy
 
     return {
         "lookup_fee_status": stubs.lookup_fee_status,
         "calculate_installments": stubs.calculate_installments,
-        "search_policy": stubs.search_policy,
+        "search_policy": search_policy,
     }
 
 

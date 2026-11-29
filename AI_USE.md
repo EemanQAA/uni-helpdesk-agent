@@ -5,6 +5,7 @@ Every use of Google Antigravity (or any AI tool) is logged here.
 | Date | Member | Tool/Model | Prompt used | What it produced | What we changed or fixed |
 |------|--------|-----------|-------------|------------------|--------------------------|
 |      |        |           |             |                  |                          |
+| 2026-11-29 | Member 3 (Maha) | ChatGPT/Codex; Claude (teammate, relayed feedback) | Supplied the Fall 2026 facts and assignment, then asked for the Member 3 RAG role. Relayed Claude feedback to disclose AI use, add TRN-01 / EXT-01 / NOT-01, adapt the shared Markdown pipeline, and run the real ten-question benchmark and tests. Follow-up asked to keep the hidden notice retrievable and push a PR. Claude's original input was not supplied. | TF-IDF starter and benchmark; Markdown policies, pipeline integration, retrieval tests and benchmark on the shared checkout. Claude supplied the relayed integration feedback. | Ran the original benchmark and rewrite on Windows. Updated the integration to retain the hidden Q7 test instruction inside untrusted tool evidence. Shared checkout lacks two expected policy files. Antigravity was not run for this contribution. |
 
 ## Mistakes the AI made (for Q8)
 - 
