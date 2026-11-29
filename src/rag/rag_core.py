@@ -83,10 +83,13 @@ class PolicyIndex:
         for candidate in dict.fromkeys(q for q in candidates if q):
             matches = self.rank(candidate)
             candidate_terms = set(terms(candidate))
+            # one-word queries only need one matching term (LLMs often send short queries)
+            min_overlap = min(2, len(candidate_terms))
+            min_score = 0.23 if len(candidate_terms) > 1 else 0.10
             evidence = [
                 hit for hit in matches
-                if hit["score"] >= 0.23
-                and len(candidate_terms.intersection(terms(hit["passage"]))) >= 2
+                if hit["score"] >= min_score
+                and len(candidate_terms.intersection(terms(hit["passage"]))) >= min_overlap
             ]
             rounds.append({"query": candidate, "best_score": matches[0]["score"] if matches else 0})
             if evidence:
