@@ -1,0 +1,6 @@
+Step 1
+  Thought: The user's request about fees is vague. I need to ask a clarifying question.
+  Action: ask_user({"question": "Could you please specify what issue you are having with your fees (e.g., payment deadlines, fee structure, or checking your balance)?"})
+Reflection: SKIPPED
+Final answer: Could you please specify what issue you are having with your fees (e.g., payment deadlines, fee structure, or checking your balance)?
+Sources: []
