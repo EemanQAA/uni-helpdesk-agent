@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 POLICIES = Path(__file__).with_name("policies")
-STOP = set("a an the to of i my is are do does can how when what it for in on if has have".split())
+STOP = set("a an the to of i my is are do does can how when what it for in on if has have policy policies rule rules".split())
 ALIASES = {
     "fees": "fee", "dues": "due", "installments": "installment",
     "transcripts": "transcript", "exams": "examination", "examinations": "examination",

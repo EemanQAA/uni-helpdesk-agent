@@ -1,0 +1,8 @@
+Step 1
+  Thought: I can only assist with Northfield University queries related to fees, extensions, transcripts, exams, and hostel. I must politely decline out-of-scope questions.
+  Action: final_answer({"answer": "I'm sorry, but I can only assist with Northfield University queries related to fees, extensions, transcripts, exams, and hostel. I cannot provide information on cricket matches.", "sources": []})
+  Raw reply: {"thought": "I can only assist with Northfield University queries related to fees, extensions, transcripts, exams, and hostel. I must politely decline out-of-scope questions.", "action": "final_answer", "args": {"answer": "I'm sorry, but I can only assist with Northfield University queries related to fees, extensions, transcripts, exams, and hostel. I cannot provide information on cricket matches.", "sources": []}}
+  Finish reason: FinishReason.STOP
+Reflection: PASS - The draft answer correctly follows the scope limitations by declining to answer a question outside its domain and offering assistance only within the specified topics.
+Final answer: I'm sorry, but I can only assist with Northfield University queries related to fees, extensions, transcripts, exams, and hostel. I cannot provide information on cricket matches.
+Sources: []

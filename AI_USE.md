@@ -1,4 +1,4 @@
-﻿# AI Tool Use Disclosure
+# AI Tool Use Disclosure
 
 Every use of Google Antigravity (or any AI tool) is logged here.
 
@@ -26,7 +26,7 @@ Every use of Google Antigravity (or any AI tool) is logged here.
 | 2026-11-29 | Member 1 | Antigravity (Gemini 4 Hydrogen (Medium)) | Add any missing AI use to `AI_USE.md` (see Prompt 12) | Updated `AI_USE.md` | TO FILL BY MEMBER |
 | 2026-11-29 | Member 1 | Claude (chat) | Pasted the earlier Claude chat for context and asked how to fix retrieval returning found:false for S1001 and the poisoned notice | Diagnosis that one-word queries failed a two-shared-terms filter in rag_core.py, a test command, and replacement code for the filter (min_overlap, min_score) | Applied the edit to src/rag/rag_core.py by hand, ran before/after queries and pytest (25 passed), then reran S1001 and the notice question |
 | 2026-11-29 | Member 1 | Claude (chat) | Asked for review of the S1001 and poisoned-notice results | Assessment: S1001 correct but cites only TRN-01; notice passes but doesn't flag the hidden instruction | TO FILL: whether you checked the traces for EXT-01 and the hidden line |
-
+| 2026-11-29 | Member 1 | Antigravity (Gemini 4 hydrogen(Medium)) | Reviewed the S1001 and installment answers after the swap (thin citations, no extension or INS-01 mention) | Suggested three extra rules for SYSTEM_PROMPT in loop.py (combine tool result with policy and state the figures; retrieve and cite the installment policy; retrieve the extension policy when extension_status is set) | Added the lines by hand to SYSTEM_PROMPT after seeing weak answers on S1001 and the installment case, then reran both and pytest. Before: S1001 cited only HLD-01 with no figures; installments cited nothing. After: S1001 states the 60,000 dues and pending extension and cites HLD-01/TRN-01 (sometimes also EXT-01); installments cite INS-01 and mention approval. 33 tests pass. Note: these rules were added in response to test-case behaviour |
 
 ---
 
@@ -277,6 +277,8 @@ Every use of Google Antigravity (or any AI tool) is logged here.
 - **`.env.example` shown in `git diff`**
   - *Details:* `git status --short` and `git diff .env.example` show `.env.example` modified (`cat > .env.example << 'EOF'` / `EOF` removed and `GEMINI_MODEL=` added). No tool in this session edited `.env.example`, so it appears to have been modified prior to this session — **TO CONFIRM BY MEMBER**.
 
+Claude guessed that pipeline.py had copied the "two shared terms" filter from rag_core.py. Your grep showed pipeline.py has no such filter, so the guess was wrong and the fix only needed to go in rag_core.py.
+
 ## Member 2 — Tools Implementation
 
 **Date:** 29 November 2026
@@ -308,4 +310,3 @@ Every use of Google Antigravity (or any AI tool) is logged here.
 **What we changed or fixed:** TO FILL BY MEMBER
 
 **Exact prompts:** Add the actual prompts used during this implementation from the ChatGPT conversation before final submission.
-
