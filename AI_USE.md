@@ -199,26 +199,70 @@ Every use of Google Antigravity (or any AI tool) is logged here.
 ## Member 2 — Tools Implementation
 
 **Date:** 2026-11-29  
-**Member:** Member 2 — Tools and Fee Policies  
+**Member:** Member 2 (Abiha Irfan, 230897) — Tools and Fee Policies  
 **AI tool/model:** ChatGPT (GPT-6)
 
-**Work performed:**
-- Implemented `lookup_fee_status()` for student fee status and clearance.
-- Implemented `calculate_installments()` with a minimum 40% first installment and maximum duration of four months.
-- Implemented `draft_email()` with explicit approval, timeout handling, and retry limits.
-- Added automated tests in `tests/test_tools.py`.
-- Prepared fee policy documents `FEE-01`, `INS-01`, and `HLD-01`.
+### Prompt M2-1 — Fee Status Tool
+*Reconstructed from the implemented code and project records. This is a technical reconstruction of the prompt requirements, not the exact original wording used by Abiha Irfan.*
+- **Reconstructed prompt:**
+  > I am building a university help-desk agent in Python. Write a function `lookup_fee_status(student_id: str) -> dict` that:
+  > 1. Validates the student ID matches `S` followed by exactly 4 digits.
+  > 2. Reads student records from `data/mock/students.json` (key `"students"`, each record has `student_id`, `tuition_dues`, `extension_status`, `installment_plan`, `hostel_dues`).
+  > 3. Computes a boolean `cleared` flag: True if dues == 0, OR extension_status == "approved", OR installment_plan.status == "approved" AND first_installment_paid == True.
+  > 4. Returns `{"ok": True, "data": {...}}` on success or `{"ok": False, "error": "..."}` on failure. Never raises exceptions.
+- **Files created/edited:** `src/tools/tools.py`
+- **Tests covering this function** (from `tests/test_tools.py`):
+  - `test_lookup_fee_status` — calls `lookup_fee_status("S1001")`; asserts `ok=True` and `cleared=False`
+  - `test_invalid_student_id` — calls `lookup_fee_status("ABC")`; asserts `ok=False`
+- **Test run evidence:** Both tests PASSED. Tool-file run: `python -m pytest tests/test_tools.py -v` → 8 passed in 3.09 s. Full project suite: `python -m pytest tests -q` → 33 passed in 7.85 s (verified 2026-12-04). No separately timed run for this function alone is recorded from the original 2026-11-29 session.
+- **What we changed or fixed:** Not separately recorded for this function individually (see **Issues encountered and resolution** below for `src/tools/tools.py`).
 
-**Files changed:**
-- `src/tools/tools.py`
-- `tests/test_tools.py`
-- `data/policies/fee_policy.md`
-- `data/policies/installment_policy.md`
-- `data/policies/fee_hold_policy.md`
+### Prompt M2-2 — Installment Calculator
+*Reconstructed from the implemented code and project records. This is a technical reconstruction of the prompt requirements, not the exact original wording used by Abiha Irfan.*
+- **Reconstructed prompt:**
+  > Add a function `calculate_installments(amount, months) -> dict` to `src/tools/tools.py`:
+  > 1. Validate `amount` is a positive finite number (reject booleans and non-numeric types).
+  > 2. Validate `months` is an integer from 1 to 4 (reject booleans).
+  > 3. First installment = ceil(amount * 0.40); remaining split evenly across the remaining months.
+  > 4. Return `{"ok": True, "data": {"schedule": [...], "total": ..., "months": ...}}` or `{"ok": False, "error": "..."}`.
+  > For 60000 over 4 months the schedule must be [24000, 12000, 12000, 12000].
+- **Files created/edited:** `src/tools/tools.py`
+- **Tests covering this function** (from `tests/test_tools.py`):
+  - `test_installment_calculation` — calls `calculate_installments(60000, 4)`; asserts `schedule == [24000, 12000, 12000, 12000]` and `total == 60000`
+  - `test_invalid_installment_duration` — calls `calculate_installments(60000, 5)`; asserts `ok=False`
+- **Test run evidence:** Both tests PASSED. Tool-file run: `python -m pytest tests/test_tools.py -v` → 8 passed in 3.09 s. Full project suite: `python -m pytest tests -q` → 33 passed in 7.85 s (verified 2026-12-04). No separately timed run for this function alone is recorded from the original 2026-11-29 session.
+- **What we changed or fixed:** Not separately recorded for this function individually (see **Issues encountered and resolution** below for `src/tools/tools.py`).
 
-**Test results:** 33 tests passed in 4.98 seconds, including 8 tool tests.
+### Prompt M2-3 — Draft Email Tool
+*Reconstructed from the implemented code and project records. This is a technical reconstruction of the prompt requirements, not the exact original wording used by Abiha Irfan.*
+- **Reconstructed prompt:**
+  > Add a function `draft_email(student_id, recipient, subject, body, approved=False, timeout_seconds=5, max_retries=3, simulate_delay_seconds=0) -> dict` to `src/tools/tools.py`:
+  > 1. Validate student_id, recipient (must contain @), subject and body (must be non-empty strings).
+  > 2. Validate approved is a bool, timeout_seconds >= 1, max_retries between 1 and 3.
+  > 3. If not approved, return a draft with status "pending_approval" and side_effect: False.
+  > 4. If approved, send via a worker thread with the given timeout; retry up to max_retries times; return status "sent" on success or error on timeout/failure.
+  > Never raise exceptions; always return the tool contract dict.
+- **Files created/edited:** `src/tools/tools.py`
+- **Tests covering this function** (from `tests/test_tools.py`):
+  - `test_email_requires_approval` — calls `draft_email("S1001", ..., approved omitted)`; asserts `status="pending_approval"` and `side_effect=False`
+  - `test_approved_email` — calls with `approved=True`; asserts `status="sent"` and `side_effect=True`
+  - `test_email_retry_limit` — calls with `max_retries=5` (out of valid range 1–3); asserts `ok=False`
+  - `test_email_timeout` — calls with `timeout_seconds=1` and `simulate_delay_seconds=3`; asserts `ok=False` and `attempts==3`
+- **Test run evidence:** All four tests PASSED. Tool-file run: `python -m pytest tests/test_tools.py -v` → 8 passed in 3.09 s. Full project suite: `python -m pytest tests -q` → 33 passed in 7.85 s (verified 2026-12-04). No separately timed run for this function alone is recorded from the original 2026-11-29 session.
+- **What we changed or fixed:** Not separately recorded for this function individually (see **Issues encountered and resolution** below for `src/tools/tools.py`).
 
-**Issues encountered:**
-- `tools.py` was initially empty because the editor paste had not saved correctly; recreated the file and verified Python compilation and tests.
+### Prompt M2-4 — Tests and Policy Documents
+*Reconstructed from the implemented code and project records. This is a technical reconstruction of the prompt requirements, not the exact original wording used by Abiha Irfan.*
+- **Reconstructed prompt:**
+  > Write `tests/test_tools.py` covering `lookup_fee_status`, `calculate_installments`, and `draft_email` with at least 8 test cases total. Also draft three policy Markdown files: `data/policies/fee_policy.md` (Document ID: FEE-01), `data/policies/installment_policy.md` (Document ID: INS-01), and `data/policies/fee_hold_policy.md` (Document ID: HLD-01). Each policy file must have numbered sections (`## 1.`, `## 2.`, etc.) matching Northfield University's Fall 2026 rules (3% late fine, 40% first installment, max 4 months, transcript blocked unless cleared).
+- **Files created/edited:**
+  - `tests/test_tools.py`
+  - `data/policies/fee_policy.md`
+  - `data/policies/installment_policy.md`
+  - `data/policies/fee_hold_policy.md`
+- **Test run evidence:** `python -m pytest tests/test_tools.py -v` → 8 passed in 3.09 s (`test_lookup_fee_status`, `test_invalid_student_id`, `test_installment_calculation`, `test_invalid_installment_duration`, `test_email_requires_approval`, `test_approved_email`, `test_email_retry_limit`, `test_email_timeout`). Full project suite: `python -m pytest tests -q` → 33 passed in 7.85 s (verified 2026-12-04). In the original 2026-11-29 session record, all 33 tests (including these 8 tool tests) passed after merging; no per-file timing for that original session was separately recorded.
+- **What we changed or fixed:** Not separately recorded for individual policy docs; see **Issues encountered and resolution** below for `src/tools/tools.py`.
 
-**What we changed or fixed:** Reviewed all validation rules, recreated `tools.py` after the editor paste issue, and verified all 8 tool tests pass.
+**Issues encountered and resolution:**
+
+`tools.py` was initially empty because the editor paste had not saved correctly. The file was recreated, validation rules were reviewed, and Python compilation was verified. The eight tool tests subsequently passed.
