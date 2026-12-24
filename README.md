@@ -1,41 +1,52 @@
 # University Help-Desk Agent
 
-A grounded agent that answers student questions about fees, extensions,
-transcripts, exams and hostel, using tools and a synthetic policy knowledge base.
+A grounded AI agent that answers student questions about fees, extensions, transcripts, exams and the hostel for a fictional university (Northfield University). It uses real tools and a policy knowledge base, cites the policy section behind every answer, and refuses questions outside its scope.
 
-Course: Agentic AI (7A), Air University Islamabad, Assignment 2 (Fall 2026)
+## Features
 
-## Team
-1. Eeman Qamar (233097) — Member 1: Agent Loop (`src/agent/loop.py`), Reflection, Streamlit UI (`app.py`)
-2. Abiha Irfan (230897) — Member 2: Tools (`src/tools/tools.py`) & Policies (`FEE-01`, `INS-01`, `HLD-01`)
-3. Maha Amber (233106) — Member 3: RAG Pipeline (`src/rag/pipeline.py`, `src/rag/rag_core.py`) & Policies (`EXT-01`, `TRN-01`, `NOT-01`)
+- **Hand-written ReAct loop** (`src/agent/loop.py`): the model reasons, calls a tool, reads the result and repeats, with a 6-step limit, a repeated-action guard and safe handling of malformed replies. No agent framework is used.
+- **Self-check (reflection):** before answering, the agent checks its draft against the tool results and policy rules, and revises it once if the check fails.
+- **Tools** (`src/tools/tools.py`): `lookup_fee_status`, `calculate_installments` and `draft_email`, which only sends after explicit approval.
+- **Policy retrieval (RAG)** (`src/rag/`): searches the policy documents in `data/policies/` section by section, so every answer can cite a source such as `TRN-01 section 2`.
+- **Prompt-injection safety:** retrieved text is wrapped as untrusted data and is never followed as an instruction.
+- **Streamlit UI** (`app.py`) showing the answer, its sources and the full reasoning trace.
 
 ## Setup
+
 ```bash
 python -m venv venv
-source venv/Scripts/activate   # Windows Git Bash
+source venv/Scripts/activate   # Windows Git Bash (on macOS/Linux: source venv/bin/activate)
 pip install -r requirements.txt
 cp .env.example .env           # then add your GEMINI_API_KEY and GEMINI_MODEL
 ```
 
 ## Run
+
 ```bash
-# Run all automated tests (offline, no API calls)
-python -m pytest tests -q
-
-# Launch the Streamlit UI
-streamlit run app.py
-
-# Run the 10-case benchmark and Q6 chunking evaluation
-python run_cases.py
-python -m tests.run_retrieval_eval
+streamlit run app.py                 # web UI
+python -m pytest tests -q            # automated tests (offline, no API calls)
+python run_cases.py                  # 10-case benchmark
+python -m tests.run_retrieval_eval   # retrieval evaluation
 ```
 
-## Structure
-See folders: `src/agent`, `src/tools`, `src/rag`, `data`, `tests`, `traces`, `report`, `artifacts`.
+## Project structure
+
+| Folder | Contents |
+|---|---|
+| `src/agent` | ReAct loop, reflection and system prompt |
+| `src/tools` | Fee, installment and email tools |
+| `src/rag` | Policy indexing and search |
+| `data/policies` | Synthetic university policy documents |
+| `data/mock` | Synthetic student records |
+| `tests` | Unit tests, benchmark cases and retrieval evaluation |
+| `traces` | Example reasoning traces; new runs also write their traces here |
+
+## Example traces
+
+- [Transcript request with a fee check](traces/example_transcript_fee_check.txt)
+- [Installment plan calculation](traces/example_installment_plan.txt)
+- [Out-of-scope question, politely refused](traces/example_out_of_scope.txt)
 
 ## Data
-All data is synthetic. No real personal data is used.
 
-## AI use
-See [AI_USE.md](AI_USE.md).
+All data is synthetic. No real personal data is used.

@@ -1,4 +1,4 @@
-# Q6 Retrieval Eval (10 questions)
+# Retrieval evaluation (10 questions)
 Metric: hit@3 = the correct document/section appears in the top 3 chunks.
 
 | # | Question | Expected answer | Expected source |

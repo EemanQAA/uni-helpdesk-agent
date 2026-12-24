@@ -1,4 +1,4 @@
-"""search_policy for the agent. Reuses Member 3's TF-IDF retrieval (rag_core.py)
+"""search_policy for the agent. Reuses the TF-IDF retrieval in rag_core.py
 but indexes the real data/policies/*.md files, one chunk per numbered section,
 so every result can be cited as DOC-ID section N."""
 import math
@@ -19,7 +19,7 @@ class SectionIndex(_Core):
         self.chunks = []
         freq = Counter()
         for path in sorted(Path(directory).glob("*.md")):
-            # Preserve the Q7 notice fixture as untrusted observation data.
+            # Preserve the prompt-injection notice fixture as untrusted observation data.
             text = path.read_text(encoding="utf-8-sig").strip()
             if not text:
                 continue

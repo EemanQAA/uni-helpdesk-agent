@@ -7,3 +7,10 @@ chroma_db/
 .vscode/
 .idea/
 .DS_Store
+
+# Run outputs
+traces/*
+!traces/.gitkeep
+!traces/example_*.txt
+case_results.txt
+q6_output.txt

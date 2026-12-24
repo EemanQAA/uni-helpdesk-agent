@@ -110,7 +110,7 @@ _STUDENT_ID_RE = re.compile(r"\bS\d{4}\b")
 
 
 def get_default_tools() -> dict[str, Callable[..., dict[str, Any]]]:
-    """Load the real fee tools (Member 2) and policy retrieval (Member 3)."""
+    """Load the real fee tools and policy retrieval."""
     from ..tools.tools import calculate_installments, lookup_fee_status
     from ..rag.pipeline import search_policy
 

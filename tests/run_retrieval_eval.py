@@ -1,4 +1,4 @@
-"""Rank the shared ten Q6 questions using the checked-in policy corpus."""
+"""Rank the ten retrieval-evaluation questions using the checked-in policy corpus."""
 from pathlib import Path
 import re
 

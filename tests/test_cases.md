@@ -1,4 +1,4 @@
-# Q7 Test Cases (10)
+# Benchmark test cases (10)
 
 | # | Type | User message | Expected behavior | Pass if |
 |---|------|--------------|-------------------|---------|

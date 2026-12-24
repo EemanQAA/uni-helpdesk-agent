@@ -119,7 +119,7 @@ def calculate_installments(amount, months) -> dict:
         return {"ok": False, "error": "Unable to calculate installments."}
 
 def _mock_email_delivery(recipient, subject, body, delay_seconds=0):
-    """Simulate email delivery for the university assignment."""
+    """Simulate email delivery (no real email is sent)."""
     import time
 
     if delay_seconds > 0:

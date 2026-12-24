@@ -1,5 +1,5 @@
 """TEMPORARY stubs so the loop can be tested before the real tools/RAG are merged.
-Replace with Member 2's tools and Member 3's search_policy later."""
+Used only when the real tools are not available."""
 import json, re, math
 from pathlib import Path
 
